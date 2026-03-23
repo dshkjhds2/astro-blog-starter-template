@@ -1,0 +1,93 @@
+---
+// AISummary renders a button that, on click, sends the blog post text to the
+// /api/summarize endpoint and streams Claude's response into the page.
+---
+
+<div class="ai-summary" id="ai-summary">
+  <button id="ai-summary-btn" class="ai-summary-btn">
+    ✨ Summarize with AI
+  </button>
+  <div id="ai-summary-output" class="ai-summary-output" hidden></div>
+</div>
+
+<style>
+  .ai-summary {
+    margin: 1.5em 0;
+    padding: 1em 1.25em;
+    border: 1px solid rgb(var(--gray-light));
+    border-radius: 8px;
+    background: rgb(var(--gray-light), 0.4);
+  }
+
+  .ai-summary-btn {
+    cursor: pointer;
+    padding: 0.45em 1em;
+    border: 1px solid rgb(var(--gray));
+    border-radius: 6px;
+    background: white;
+    font-size: 0.9em;
+    font-family: inherit;
+    color: rgb(var(--gray-dark));
+    transition: background 0.15s;
+  }
+
+  .ai-summary-btn:hover:not(:disabled) {
+    background: rgb(var(--gray-light));
+  }
+
+  .ai-summary-btn:disabled {
+    opacity: 0.6;
+    cursor: default;
+  }
+
+  .ai-summary-output {
+    margin-top: 0.75em;
+    font-size: 0.95em;
+    line-height: 1.6;
+    color: rgb(var(--gray-dark));
+  }
+</style>
+
+<script>
+  const btn = document.getElementById('ai-summary-btn') as HTMLButtonElement;
+  const output = document.getElementById('ai-summary-output') as HTMLDivElement;
+
+  btn.addEventListener('click', async () => {
+    btn.disabled = true;
+    btn.textContent = 'Summarizing…';
+    output.hidden = false;
+    output.textContent = '';
+
+    try {
+      const articleText =
+        document.querySelector('article')?.innerText ?? document.body.innerText;
+
+      const res = await fetch('/api/summarize', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ content: articleText }),
+      });
+
+      if (!res.ok || !res.body) {
+        output.textContent = 'Failed to generate summary. Please try again.';
+        return;
+      }
+
+      const reader = res.body.getReader();
+      const decoder = new TextDecoder();
+
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        output.textContent += decoder.decode(value, { stream: true });
+      }
+
+      btn.textContent = '✨ Re-summarize';
+    } catch {
+      output.textContent = 'An error occurred. Please try again.';
+      btn.textContent = '✨ Summarize with AI';
+    } finally {
+      btn.disabled = false;
+    }
+  });
+</script>
